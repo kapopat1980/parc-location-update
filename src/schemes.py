@@ -297,35 +297,56 @@ def run_PARC(grid, trace, calls, user_kernels, profile, mean_res, lam_call,
         base = _epc(np.sort(p)[::-1])
         return base + (1.0 - covered) * (len(idx) + grid.n)
 
+    def _survival_and_epc(c0, R, t, kern):
+        """True first-exit survival and cycle-average paging cost for disc(c0,R).
+
+        The earlier formulation used P[inside at step k], which is the
+        occupancy probability, not the survival probability: a walk may leave
+        the disc and return, so occupancy overstates how long the terminal has
+        genuinely remained registered. Because that discrepancy grows with R,
+        it biased the selector systematically toward small radii. Here the
+        cells outside the disc are made absorbing, so the mass remaining in
+        the transient set after k steps is exactly P[first exit > k].
+        """
+        inside = grid.dist[c0] <= R
+        idx_in = np.where(inside)[0]
+        # one-step sub-stochastic transition matrix restricted to the disc
+        Q = kern[1][np.ix_(idx_in, idx_in)]
+        v = np.zeros(len(idx_in))
+        v[np.searchsorted(idx_in, c0)] = 1.0
+
+        surv, epc_sum, wsum = [], 0.0, 0.0
+        for k in range(0, kmax + 1):
+            pin = float(v.sum())
+            surv.append(pin)
+            if pin > 1e-6:
+                b = np.zeros(grid.n)
+                b[idx_in] = v / pin                 # position | still inside
+                sl = int(((t + k * mean_res) % day_len) / (day_len / n_slots))
+                if use_learned[0]:
+                    b = (1.0 - w_profile) * b + w_profile * profile[sl] * inside
+                    tt = b.sum()
+                    if tt > 0:
+                        b = b / tt
+                epc_sum += pin * expected_paging(b)
+                wsum += pin
+            v = v @ Q
+
+        L = float(np.sum(surv))
+        if len(surv) >= 2 and surv[-2] > 1e-9:
+            r = min(surv[-1] / surv[-2], 0.999)
+            if 0.0 < r < 1.0:
+                L += surv[-1] * r / (1.0 - r)
+        return L * mean_res, (epc_sum / wsum if wsum > 0 else np.inf)
+
     def _best_R_for_model(c0, t):
         best_R, best_rate = 1, np.inf
         kern = user_kernels if use_learned[0] else (
             rw_kernels if rw_kernels is not None else user_kernels)
         for R in range(1, R_max + 1):
-            inside_mask = grid.dist[c0] <= R
-            surv, epc_sum, wsum = [], 0.0, 0.0
-            for k in range(0, kmax + 1):
-                row = kern[k][c0]
-                pin = float(row[inside_mask].sum())
-                surv.append(pin)
-                if pin > 1e-6:
-                    b = raw_belief(c0, t + k * mean_res, max(k, 1e-6)).copy()
-                    b[~inside_mask] = 0.0
-                    tt = b.sum()
-                    if tt > 0:
-                        epc_sum += pin * expected_paging(b / tt)
-                        wsum += pin
-            # expected cycle length, with a geometric extension of the
-            # survival tail beyond the kernel truncation horizon
-            L = float(np.sum(surv))
-            if len(surv) >= 2 and surv[-2] > 1e-9:
-                r = min(surv[-1] / surv[-2], 0.999)
-                if 0.0 < r < 1.0:
-                    L += surv[-1] * r / (1.0 - r)
-            L *= mean_res
-            if L <= 0 or wsum <= 0:
+            L, epc_avg = _survival_and_epc(c0, R, t, kern)
+            if L <= 0 or not np.isfinite(epc_avg):
                 continue
-            epc_avg = epc_sum / wsum
             rate = (C_U + lam_call * C_P * epc_avg * L) / L
             if rate < best_rate:
                 best_rate, best_R = rate, R
