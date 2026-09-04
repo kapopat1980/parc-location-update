@@ -38,15 +38,20 @@ Over **560 paired per-subscriber observations** (4 seeds × 20 subscribers × 7 
 | PARC vs movement-based | 22.55% | 1.5 × 10⁻⁴⁸ | 0.61 |
 | PARC vs profile-based | 73.95% | 1.0 × 10⁻⁹² | 0.69 |
 | PARC vs distance-based (global) | 5.21% | **0.32 — not significant** | 0.24 |
-| **PARC-H vs PARC** | 3.54% | 4.2 × 10⁻⁴⁹ | 0.77 |
-| **PARC-H vs distance-based (global)** | **8.70%** | **5.0 × 10⁻¹²** | 0.32 |
+| **PARC-H vs PARC** | 4.74% | 1.4 × 10⁻⁴³ | 0.66 |
+| **PARC-H vs distance-based (global)** | **18.14%** | **1.3 × 10⁻³⁰** | 0.45 |
+| **PARC-H vs distance-based (oracle)** | 0.63% | **0.21 — indistinguishable** | −0.24 |
 
-**Read the fourth row.** Plain PARC does *not* significantly outperform a correctly tuned
-distance-based scheme. This is reported in the paper as a substantive negative result, consistent
-with the classical optimality theory for distance-based tracking. The hybrid PARC-H resolves it
-against the deployable comparator but not against an oracle re-tuned at every operating point.
+**Read rows four and seven together.** Plain PARC does *not* significantly outperform a correctly
+tuned distance-based scheme — reported in the paper as a substantive negative result, consistent
+with the classical optimality theory for distance-based tracking. The hybrid PARC-H closes that
+gap: it beats a globally provisioned distance-based scheme by 18.14%, and it *matches* a
+distance-based scheme re-tuned at every operating point, while doing no tuning of its own.
+Matching an oracle comparator is the honest claim here — not beating it.
 
-Both PARC and PARC-H achieve a **zero paging-miss rate** across all 560 observations.
+For routine (commute-like) subscribers PARC-H improves on oracle-tuned baselines by between 27%
+and 36% across CMR 0.1 to 2. Both PARC and PARC-H achieve a **zero paging-miss rate** across all
+560 observations.
 
 ## Fairness protocol
 
@@ -60,8 +65,8 @@ Three provisions guard against an inflated result, and reviewers are invited to 
    realise). *Framing B* gives one globally fitted parameter, as parameters are actually
    provisioned. Both are reported.
 
-PARC receives no reciprocal advantage: one fixed configuration across every operating point and
-mobility class, never tuned per CMR.
+PARC and PARC-H receive no reciprocal advantage: one fixed configuration across every operating
+point and mobility class, never tuned per CMR.
 
 ---
 
@@ -90,8 +95,7 @@ print('merged',len(rows),'records')"
 python analyse.py
 ```
 
-Expect roughly 25–30 minutes total on a modern CPU. Output: aggregated tables printed to stdout,
-plus `fig1_cost.png`, `fig2_class.png`, `fig3_decomp.png` and `summary.json`.
+Expect roughly 25–30 minutes total on a modern CPU.
 
 ### Hybrid results (Tables 8–10)
 
@@ -151,28 +155,41 @@ Stated in the paper and repeated here so they are not discovered by surprise:
 - **Synthetic mobility.** No measured call detail records. The Activity model imposes a regularity
   real commuters only approximate, so every routine-mobility figure is an **upper bound**.
 - **Single cost ratio.** All results at `C_U/C_P = 10`. Scheme ranking at other ratios is not established.
-- **Radius selector miscalibration.** With the learned model deselected, PARC-H should reduce
-  exactly to distance-based updating, but its selector converges to `R = 1` where the tuned
-  optimum is `D = 3`. Not a kernel-horizon artefact (verified at 20, 40 and 60 steps). The defect
-  is in the cost-rate objective, likely the expected-cycle-length term. **This is the most
-  worthwhile open item in the codebase.**
+- **High-CMR regime.** PARC-H remains behind an oracle-tuned distance-based scheme for unstructured
+  mobility at CMR 8 (54.7% for random walk, 46.0% for Gauss-Markov). The cause is structural: at
+  that call rate the optimal policy is to update on essentially every crossing, the registration
+  cycle collapses to a single step, and no belief model has anything left to sharpen while the
+  synchronisation overhead becomes pure loss. A deployment would disable the predictive path above
+  a CMR of roughly four.
 - **Implicit registration not modelled.** Would reduce measured update cost for every scheme,
   disproportionately at high CMR.
 - **Perfect model sharing assumed.** Divergence under loss or delayed resync would weaken the
   zero-miss guarantee.
 
+## Changelog
+
+**v1.4** — Corrected the registration-radius selector. It previously used the *occupancy*
+probability `P[inside disc at step k]` as a survival probability. These differ, because a walk may
+leave a disc and return; the discrepancy grows with radius, which biased selection systematically
+toward small radii. Replaced with an absorbing-state first-exit computation, so the mass remaining
+in the transient set after `k` steps is exactly `P[first exit > k]`. PARC-H's advantage over a
+globally provisioned distance-based scheme rose from 8.70% to 18.14%, and it now matches rather
+than trails the oracle-tuned comparator. `results/hybrid_results.json` regenerated accordingly.
+
+**v1.3** — Initial archived release.
+
 ## Citation
 
 ```bibtex
-@article{PLACEHOLDER,
+@article{popat2026parc,
   title  = {Exploiting Subscriber Mobility Regularity for Adaptive Location
             Updating in Mobile Computing Networks},
-  author = {[AUTHOR NAME]},
+  author = {Popat, Kalpesh and Meva, Divyakant},
   year   = {2026},
-  note   = {Code: https://github.com/[USERNAME]/parc-location-update}
+  note   = {Code: https://doi.org/10.5281/zenodo.21768580}
 }
 ```
 
 ## License
 
-MIT — see `LICENSE`. Replace `[AUTHOR NAME]` before publishing.
+MIT — see `LICENSE`.
