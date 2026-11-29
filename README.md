@@ -23,35 +23,30 @@ This code implements all four, plus two proposed algorithms:
 | `run_DB` | Distance-based — update at *D* cells from last report |
 | `run_MB` | Movement-based — update after *M* cell crossings |
 | `run_PB` | Profile-based — update on departure from time-of-day profile |
-| `run_PARC` | **Proposed.** Shared predictive model, online radius selection, membership guarantee |
+| `run_PARC` | **Proposed.** Shared predictive model, online radius selection, containment guarantee (see `schemes_rev.py` for v2.0) |
 | `run_PARC(..., rw_kernels=…)` | **PARC-H.** Hybrid: selects between learned and random-walk models by predicted cost rate |
 
 Cost model: `C_total = C_U · N_update + C_P · N_polled`, with `C_U = 10`, `C_P = 1`.
 
-## Headline results
+## Headline results (v2.0, revised manuscript)
 
-Over **560 paired per-subscriber observations** (4 seeds × 20 subscribers × 7 CMR points):
+Subscriber-level analysis: 80 subscribers, each at 7 CMR points. Reduction = geometric-mean cost reduction (positive = proposed scheme cheaper); aggregate = ratio of total costs; p = Holm-adjusted Wilcoxon signed-rank.
 
-| Comparison | Cost reduction | Wilcoxon p | Cohen's d_z |
-|---|---|---|---|
-| PARC vs time-based | 53.84% | 2.0 × 10⁻⁹³ | 1.12 |
-| PARC vs movement-based | 22.55% | 1.5 × 10⁻⁴⁸ | 0.61 |
-| PARC vs profile-based | 73.95% | 1.0 × 10⁻⁹² | 0.69 |
-| PARC vs distance-based (global) | 5.21% | **0.32 — not significant** | 0.24 |
-| **PARC-H vs PARC** | 4.74% | 1.4 × 10⁻⁴³ | 0.66 |
-| **PARC-H vs distance-based (global)** | **18.14%** | **1.3 × 10⁻³⁰** | 0.45 |
-| **PARC-H vs distance-based (oracle)** | 0.63% | **0.21 — indistinguishable** | −0.24 |
+| Comparison | Reduction (95% CI) | Aggregate | p (Holm) | Subscribers cheaper |
+|---|---|---|---|---|
+| PARC vs time-based (global) | 62.4% (58.7 to 65.8) | 54.1% | 8.6 × 10⁻¹⁴ | 100% |
+| PARC vs movement-based (global) | 34.8% (28.4 to 40.5) | 21.3% | 8.6 × 10⁻¹⁴ | 100% |
+| PARC vs profile-based (global) | 84.9% (82.9 to 86.7) | 92.0% | 8.6 × 10⁻¹⁴ | 100% |
+| PARC vs distance-based (global) | 17.8% (12.9 to 22.5) | 10.2% | 6.9 × 10⁻¹¹ | 85% |
+| PARC vs distance-based (oracle, DB*) | 0.8% (−4.8 to 6.2) | −10.4% | 1.00 | 31% |
+| **PARC-H vs PARC** | 5.1% (4.2 to 6.0) | 2.3% | 3.9 × 10⁻¹¹ | 84% |
+| **PARC-H vs distance-based (global)** | 22.0% (18.0 to 25.9) | 12.2% | 8.6 × 10⁻¹⁴ | 100% |
+| **PARC-H vs distance-based (oracle, DB*)** | 5.9% (1.4 to 10.2) | −7.9% | 1.00 | 31% |
 
-**Read rows four and seven together.** Plain PARC does *not* significantly outperform a correctly
-tuned distance-based scheme — reported in the paper as a substantive negative result, consistent
-with the classical optimality theory for distance-based tracking. The hybrid PARC-H closes that
-gap: it beats a globally provisioned distance-based scheme by 18.14%, and it *matches* a
-distance-based scheme re-tuned at every operating point, while doing no tuning of its own.
-Matching an oracle comparator is the honest claim here — not beating it.
+**Read the last row carefully.** Against a distance-based scheme re-tuned at every operating point, PARC-H is not better for the typical subscriber and its total cost is 7.9% higher, because it loses heavily at high CMR. The v1.x claim that PARC-H "matches" the oracle comparator is withdrawn; see the Changelog below and the revised paper, Section 8.1.
 
-For routine (commute-like) subscribers PARC-H improves on oracle-tuned baselines by between 27%
-and 36% across CMR 0.1 to 2. Both PARC and PARC-H achieve a **zero paging-miss rate** across all
-560 observations.
+For routine (commute-like, Activity-model) subscribers PARC-H is 17-36% cheaper than the best class-tuned oracle baseline across CMR 0.1 to 4; this is an upper bound conditional on the synthetic Activity model. The advantage depends on the cost ratio (Section 9.1). PARC and PARC-H incurred **no paging miss** in 304,663 calls each, including under deliberate model desynchronisation.
+
 
 ## Fairness protocol
 
@@ -163,18 +158,22 @@ Stated in the paper and repeated here so they are not discovered by surprise:
   a CMR of roughly four.
 - **Implicit registration not modelled.** Would reduce measured update cost for every scheme,
   disproportionately at high CMR.
-- **Perfect model sharing assumed.** Divergence under loss or delayed resync would weaken the
-  zero-miss guarantee.
+- **Model sharing.** v2.0 proves the zero-miss property under stated signalling assumptions, independent of model
+  accuracy or version mismatch (revised paper, Proposition 1); a lost update or a lost page still breaks it.
 
 ## Changelog
+
+**v2.0.1** — Documentation and metadata only: README headline results updated to the v2.0 analysis; `.zenodo.json` and `CITATION.cff` updated. No code or result files changed from v2.0.
+
+**v2.0** — Accompanies the revised manuscript. All schemes re-run in a single pass on identical mobility and call traces (v1.x evaluated PARC-H separately, with different call draws for CMR >= 1, and Section 6 PARC used the older occupancy-based radius selector). Disc-completion paging round for every scheme with a registration area; zero-miss property stated and proved (Proposition 1). Subscriber-level repeated-measures statistics with Holm correction; corrected Table 9. New experiments: cost-ratio sweep, hyperparameter sensitivity, mobility regularity and drift, model desynchronisation, selector calibration and regret. New code in `src/` (see `README_v2.md`); raw records and `results/revision_stats.json`, from which every number in the revised paper is generated. v1.x files are kept unchanged for reference; their results are superseded.
 
 **v1.4** — Corrected the registration-radius selector. It previously used the *occupancy*
 probability `P[inside disc at step k]` as a survival probability. These differ, because a walk may
 leave a disc and return; the discrepancy grows with radius, which biased selection systematically
 toward small radii. Replaced with an absorbing-state first-exit computation, so the mass remaining
 in the transient set after `k` steps is exactly `P[first exit > k]`. PARC-H's advantage over a
-globally provisioned distance-based scheme rose from 8.70% to 18.14%, and it now matches rather
-than trails the oracle-tuned comparator. `results/hybrid_results.json` regenerated accordingly.
+globally provisioned distance-based scheme rose from 8.70% to 18.14%. (The v1.4 claim that it matched the
+oracle-tuned comparator is withdrawn in v2.0.) `results/hybrid_results.json` regenerated accordingly.
 
 **v1.3** — Initial archived release.
 

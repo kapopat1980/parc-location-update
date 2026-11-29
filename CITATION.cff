@@ -3,8 +3,8 @@ message: "If you use this software, please cite it as below."
 title: "PARC: Adaptive Predictive Location Updating in Mobile Computing Networks"
 type: software
 license: MIT
-version: 1.4.0
-date-released: "2026-09-04"
+version: 2.0.1
+date-released: "2026-11-29"
 authors:
   - family-names: "Popat"
     given-names: "Kalpesh"
