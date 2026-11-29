@@ -1,0 +1,27 @@
+{
+  "title": "PARC: Adaptive Predictive Location Updating in Mobile Computing Networks — Simulation Code and Results",
+  "description": "Simulation code, raw per-subscriber results and analysis scripts for the paper 'Exploiting Subscriber Mobility Regularity for Adaptive Location Updating in Mobile Computing Networks'. Implements four classical location update strategies (time-based, distance-based, movement-based, profile-based) and two proposed algorithms (PARC and the hybrid PARC-H) on a 127-cell hexagonal mesh under three mobility models across seven call-to-mobility ratio operating points, with 560 paired per-subscriber observations. Version 2.0 accompanies the revised manuscript: all schemes are re-run in a single fully paired pass, with subscriber-level repeated-measures statistics, a disc-completion paging round, and new cost-ratio, hyperparameter, mobility-regularity, behaviour-drift and model-desynchronisation experiments. Earlier versions are retained for reference; their results are superseded.",
+  "upload_type": "software",
+  "license": "mit-license",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Popat, Kalpesh",
+      "affiliation": "Marwadi University, Rajkot, India"
+    },
+    {
+      "name": "Meva, Divyakant",
+      "affiliation": "Marwadi University, Rajkot, India"
+    }
+  ],
+  "keywords": [
+    "location management",
+    "location update",
+    "paging",
+    "mobility management",
+    "call-to-mobility ratio",
+    "mobile computing"
+  ],
+  "language": "eng",
+  "version": "2.0.1"
+}
